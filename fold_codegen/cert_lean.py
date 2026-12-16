@@ -1,5 +1,6 @@
 """Lean 4 zero-trust equivalence certificate generator for Silicon code generation."""
 
+from fractions import Fraction
 from .ast import Add, Const, Div, Expr, FMA, Mul, Neg, Sub, Var
 from .compiler import CompiledKernel
 
@@ -10,8 +11,11 @@ def _expr_to_lean(e: Expr) -> str:
     val = e.val
     if isinstance(val, int):
       return str(val) if val >= 0 else f"({val})"
-    # Format float/fraction cleanly
-    return f"({val})"
+    fr = val if isinstance(val, Fraction) else Fraction(str(val))
+    num = str(fr.numerator) if fr.numerator >= 0 else f"({fr.numerator})"
+    if fr.denominator == 1:
+      return num
+    return f"({num} / {fr.denominator})"
   if isinstance(e, Var):
     return e.name
   if isinstance(e, Neg):

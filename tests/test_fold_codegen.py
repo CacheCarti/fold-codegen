@@ -95,7 +95,7 @@ def test_emit_cpp_and_cuda():
 
   cpp_code = emit_cpp_header(kernel)
   assert "namespace fold_silicon" in cpp_code
-  assert "inline constexpr simple_opOutput evaluate_simple_op" in cpp_code
+  assert "inline simple_opOutput evaluate_simple_op" in cpp_code
   assert "std::fma" in cpp_code
 
   cuda_code = emit_cuda_header(kernel)

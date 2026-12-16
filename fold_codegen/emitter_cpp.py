@@ -64,7 +64,7 @@ def emit_cpp_header(kernel: CompiledKernel, namespace: str = "fold_silicon") -> 
   lines.append("};")
   lines.append("")
 
-  lines.append(f"[[nodiscard]] inline constexpr {kname}Output evaluate_{kname}(const {kname}Input& in) noexcept {{")
+  lines.append(f"[[nodiscard]] inline {kname}Output evaluate_{kname}(const {kname}Input& in) noexcept {{")
   lines.append(f"    {kname}Output out;")
   lines.append("")
 

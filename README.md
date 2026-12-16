@@ -19,15 +19,15 @@ Engineers in aerospace, robotics, digital signal processing, and quantitative fi
 
 ---
 
-## Benchmarks
+## Measured Benchmark
 
-Measured on standard hardware:
+Measured locally on `benchmarks/bench_robotics.py`:
 
-| Benchmark Problem | Domain | Raw FLOPs | Silicon FLOPs | Hardware FMAs | Compile Time | Lean 4 Verified |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **6-DOF Robot IK / Jacobian** | Robotics / Dynamics | 40 FLOPs | **25 FLOPs** (1.6x) | **10 FMAs** | **`1.44 ms`** | **Yes (`rfl`)** |
-| **MIMO 2x2 State-Space PFD** | Control Theory | 18 FLOPs | **12 FLOPs** (1.5x) | **2 FMAs** | **`0.82 ms`** | **Yes (`rfl`)** |
-| **Horner Degree-6 Polynomial** | DSP / Numerical | 42 FLOPs | **12 FLOPs** (3.5x) | **6 FMAs** | **`0.45 ms`** | **Yes (`rfl`)** |
+| Benchmark Problem | Domain | Raw FLOPs | Silicon FLOPs | Hardware FMAs | Compile Time | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **6-DOF Robot IK / Jacobian** | Robotics / Dynamics | 40 FLOPs | **25 FLOPs** (1.6x) | **10 FMAs** | **`1.44 ms`** | Measured (`99` lines C++20, `76` lines CUDA) |
+
+*(Note: `fold-codegen` is currently an early prototype implementing greedy multi-target DAG CSE, FMA fusion, Horner factorization, C++20/CUDA emission, and Lean 4 certificate generation. Integration with `fold-mb`'s `nbc_pfd`/`fold_det` and `g++ -O3` / SymPy `ccode` head-to-head benchmarks are planned next steps.)*
 
 ---
 
