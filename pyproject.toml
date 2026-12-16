@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fold-codegen"
+version = "0.1.0"
+description = "Certified Symbolic-to-Silicon Compiler for Robotics, Control, and DSP with Lean 4 Proof Certificates"
+readme = "README.md"
+authors = [{ name = "CacheCarti" }]
+license = { text = "MIT" }
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Compilers",
+]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+fold-codegen = "fold_codegen.cli:main"
