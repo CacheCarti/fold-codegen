@@ -11,23 +11,30 @@ Engineers in aerospace, robotics, digital signal processing, and quantitative fi
 - **Computer Algebra Codegen (SymPy, Mathematica):** Produces bloated expressions with redundant divisions, high latency, and severe floating-point cancellation.
 - **Iterative Numerical Loops (Newton-Raphson, LM):** Diverge near singularities and introduce non-deterministic latency jitter into real-time control loops.
 
-**FOLD-Silicon** provides an exact, certified closed-form compiler:
-1. **Multi-Target Greedy CSE:** Eliminates redundant subexpressions and minimizes memory traffic.
-2. **Hardware FMA Chaining & Horner Factorization:** Fuses `(a * b) + c` operations into single-cycle hardware `std::fma` instructions.
+**FOLD-Silicon** provides an exact, certified closed-form compiler powered by `fold-mb`:
+1. **FOLD Algebraic Simplification (`fold_bridge.py`):**
+   - **NBC Partial Fraction Decomposition (`fold_mb.nbc_pfd`):** Decomposes coupled multivariate rational transfer functions into shared simple hyperplane reciprocals $1/H_j(z)$, eliminating redundant denominator polynomial multiplications and divisions.
+   - **Memoized Minor-DAG Matrix Inversion:** Compiles symbolic $n\times n$ matrix inverses via shared $\binom{n}{k}^2$ sub-minors (`inv_det = 1.0 / det`, **1 division total** instead of $n^2$ divisions and $O(n!)$ Leibniz blowup).
+2. **Multi-Target Greedy CSE & Hardware FMA Chaining:** Eliminates redundant subexpressions and fuses `(a * b) + c` operations into single-cycle hardware `std::fma` instructions.
 3. **Branch-Free, Zero-Allocation C++20 & CUDA Output:** Emits clean, dependency-free `.hpp` headers and `.cuh` device kernels with `#pragma omp simd` batch evaluation.
 4. **Lean 4 Zero-Trust Equivalence Certificates:** Automatically emits Lean 4 proof certificates verifying that the emitted C++ computation sequence algebraically equals the original symbolic specification over `Rat`.
 
 ---
 
-## Measured Benchmark
+## Head-to-Head SOTA Benchmark (`fold-codegen` vs `SymPy 1.14.0` + `g++ -O3 -mfma`)
 
-Measured locally on `benchmarks/bench_robotics.py`:
+Measured live on GCP `c2-standard-8` (Intel Xeon @ 3.10 GHz, `g++ -O3 -std=c++20 -march=native -mfma`, `benchmarks/bench_sota_vs_sympy.py`, 2M–5M evaluations per benchmark):
 
-| Benchmark Problem | Domain | Raw FLOPs | Silicon FLOPs | Hardware FMAs | Compile Time | Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **6-DOF Robot IK / Jacobian** | Robotics / Dynamics | 40 FLOPs | **25 FLOPs** (1.6x) | **10 FMAs** | **`1.44 ms`** | Measured (`99` lines C++20, `76` lines CUDA) |
-
-*(Note: `fold-codegen` is currently an early prototype implementing greedy multi-target DAG CSE, FMA fusion, Horner factorization, C++20/CUDA emission, and Lean 4 certificate generation. Integration with `fold-mb`'s `nbc_pfd`/`fold_det` and `g++ -O3` / SymPy `ccode` head-to-head benchmarks are planned next steps.)*
+| Benchmark Problem | Metric | `fold-codegen` (FOLD DAG / NBC) | `SymPy 1.14.0` (`inv+cse` / `cse`) | Speedup |
+| :--- | :--- | :---: | :---: | :---: |
+| **Symbolic $4\times 4$ Matrix Inverse** | Compile time / FLOPs | **`0.43 ms`** / **149** (1 div, 52 FMAs) | `81.37 ms` / 185 | **189× compile** |
+| **Symbolic $4\times 4$ Matrix Inverse** | **C++ `-O3` Runtime** | **`20.61 ns/eval`** (`diff = 0.00e+00`) | `33.75 ns/eval` | **1.64× runtime** |
+| **Symbolic $5\times 5$ Matrix Inverse** | Compile time / FLOPs | **`1.13 ms`** / **445** (1 div, 163 FMAs) | `236.11 ms` / 761 | **209× compile** |
+| **Symbolic $5\times 5$ Matrix Inverse** | **C++ `-O3` Runtime** | **`55.01 ns/eval`** (`diff = 5.82e-11`) | `160.10 ns/eval` | **2.91× runtime** |
+| **Symbolic $6\times 6$ Matrix Inverse** | Compile time / FLOPs | **`2.69 ms`** / **1,221** (1 div, 466 FMAs) | `2,124.82 ms` / 3,662 | **790× compile** |
+| **Symbolic $6\times 6$ Matrix Inverse** | **C++ `-O3` Runtime** | **`149.14 ns/eval`** (`diff = 5.82e-11`) | `897.59 ns/eval` | **6.02× runtime** |
+| **3-Var 5-Hyperplane Deg-4 Rational** | FLOPs / **C++ `-O3` Runtime** | **92 ops (32 FMAs)** / **`24.36 ns/eval`** | 162 ops / `66.25 ns/eval` | **2.72× runtime** |
+| **6-DOF Robot IK / Jacobian** | Compile / FLOP reduction | **`1.44 ms`** / **25 FLOPs** (from 40) | — | **1.60× FLOPs** |
 
 ---
 

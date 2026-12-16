@@ -101,6 +101,7 @@ def bench_matrix_inverse(n: int = 5) -> None:
       f.write("\n".join(sym_code_lines))
 
     args_call = ", ".join(f"{env[v]} + 1e-9 * iter" for v in k_fold.input_vars)
+    struct_assign = "; ".join(f"in.{v} = {env[v]} + 1e-9 * iter" for v in k_fold.input_vars)
     main_cpp = f"""
 #include <chrono>
 #include <cstdio>
@@ -112,10 +113,12 @@ int main() {{
   const int NITER = 2000000;
   double sink1 = 0.0, sink2 = 0.0;
   double out_sym[{n*n}];
+  fold_silicon::inv_{n}x{n}Input in;
 
   auto t0 = std::chrono::high_resolution_clock::now();
   for (int iter = 0; iter < NITER; ++iter) {{
-    auto r = fold_silicon::inv_{n}x{n}({args_call});
+    {struct_assign};
+    auto r = fold_silicon::evaluate_inv_{n}x{n}(in);
     sink1 += r.inv_0_0 + r.inv_{n-1}_{n-1};
   }}
   auto t1 = std::chrono::high_resolution_clock::now();
@@ -204,8 +207,12 @@ int main() {
   const int NITER = 5000000;
   double s1 = 0.0, s2 = 0.0;
   auto t0 = std::chrono::high_resolution_clock::now();
+  fold_silicon::nbc_3v_5hInput in;
+  in.y = 5.1;
+  in.z = 1.3;
   for (int i = 0; i < NITER; ++i) {
-    auto r = fold_silicon::nbc_3v_5h(4.2 + 1e-7 * i, 5.1, 1.3);
+    in.x = 4.2 + 1e-7 * i;
+    auto r = fold_silicon::evaluate_nbc_3v_5h(in);
     s1 += r.out;
   }
   auto t1 = std::chrono::high_resolution_clock::now();
