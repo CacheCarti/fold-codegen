@@ -120,3 +120,74 @@ def test_emit_lean4_certificate(tmp_path):
   if os.path.exists(lake_exe) and os.path.exists(fold_lean_dir):
     r = subprocess.run([lake_exe, "env", "lean", fpath], capture_output=True, text=True, cwd=fold_lean_dir, timeout=30)
     assert r.returncode == 0, f"Lean certification failed:\n{r.stdout}\n{r.stderr}"
+
+
+def test_fold_rational_pfd_bridge():
+  import sympy as sp
+  from fold_codegen import compile_rational_pfd, emit_cpp_header
+
+  s, w = sp.symbols("s w")
+  forms = [
+      ("H1", s - 1),
+      ("H2", s + w - 2),
+      ("H3", 2 * s - w + 1),
+  ]
+  # Numerator degree 2 over (H1 * H2 * H3)
+  num1 = s**2 + 3 * s * w - w**2 + 5
+  num2 = 2 * s**2 - s * w + 7
+  kernel = compile_rational_pfd(
+      "mimo_nbc_pfd",
+      [("y1", num1, forms, (1, 1, 1)), ("y2", num2, forms, (1, 1, 1))],
+      vars_z=[s, w],
+  )
+  env = {"s": 3.5, "w": 1.25}
+  res = kernel.eval(env)
+  denom = (3.5 - 1.0) * (3.5 + 1.25 - 2.0) * (2 * 3.5 - 1.25 + 1.0)
+  exp1 = (3.5**2 + 3 * 3.5 * 1.25 - 1.25**2 + 5) / denom
+  exp2 = (2 * 3.5**2 - 3.5 * 1.25 + 7) / denom
+  assert abs(res["y1"] - exp1) < 1e-12
+  assert abs(res["y2"] - exp2) < 1e-12
+  cpp = emit_cpp_header(kernel)
+  assert "std::fma" in cpp
+
+
+def test_fold_symbolic_matrix_inverse_5x5():
+  from fold_codegen import compile_symbolic_matrix_inverse, Var, Const, emit_cpp_header
+
+  # 5x5 symbolic symmetric positive-definite-like matrix
+  mat = []
+  env = {}
+  for i in range(5):
+    row = []
+    for j in range(5):
+      if i == j:
+        v = Var(f"d{i}")
+        env[f"d{i}"] = 10.0 + i
+        row.append(v)
+      elif abs(i - j) == 1:
+        k = min(i, j)
+        v = Var(f"c{k}")
+        env[f"c{k}"] = 1.5 + 0.2 * k
+        row.append(v)
+      else:
+        row.append(Const(0.25 if (i + j) % 2 == 0 else -0.15))
+    mat.append(row)
+
+  kernel = compile_symbolic_matrix_inverse("inv_5x5", mat)
+  stats = kernel.stats()
+  assert stats["optimized_divisions"] == 1  # Single inv_det division!
+  assert stats["fma_count"] > 0
+
+  res = kernel.eval(env)
+  # Verify M * M^-1 == I_5
+  m_num = [[mat[i][j].eval(env) for j in range(5)] for i in range(5)]
+  inv_num = [[res[f"inv_{i}_{j}"] for j in range(5)] for i in range(5)]
+  for i in range(5):
+    for j in range(5):
+      dot = sum(m_num[i][k] * inv_num[k][j] for k in range(5))
+      target = 1.0 if i == j else 0.0
+      assert abs(dot - target) < 1e-12
+
+  cpp = emit_cpp_header(kernel)
+  assert "inv_5x5" in cpp
+
